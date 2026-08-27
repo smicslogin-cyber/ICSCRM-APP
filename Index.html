@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CRM</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a3c6e">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: -apple-system, Segoe UI, Arial, sans-serif; margin: 0; background: #f4f6f8; color: #222; }
+  header { background: #1a3c6e; color: #fff; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }
+  header .who { font-size: 12px; opacity: .85; }
+  header .logout { background: none; border: 1px solid rgba(255,255,255,.5); color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; cursor: pointer; }
+  nav { display: flex; background: #24507f; overflow-x: auto; }
+  nav button { flex: 1; min-width: 90px; padding: 12px 6px; background: none; border: none; color: #cfe0ff; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  nav button.active { background: #f4f6f8; color: #1a3c6e; font-weight: bold; }
+  .tab { display: none; padding: 16px; max-width: 1000px; margin: auto; padding-bottom: 60px; }
+  .tab.active { display: block; }
+  .card { background: #fff; border-radius: 10px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+  label { display: block; font-size: 12px; color: #555; margin-top: 10px; }
+  input, select, textarea { width: 100%; padding: 10px; box-sizing: border-box; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; margin-top: 3px; }
+  button.primary { background: #1a3c6e; color: #fff; border: none; padding: 11px 18px; border-radius: 6px; cursor: pointer; margin-top: 14px; font-size: 14px; }
+  button.secondary { background: #eee; border: 1px solid #ccc; padding: 9px 14px; border-radius: 6px; cursor: pointer; margin-top: 14px; margin-left: 8px; font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { border: 1px solid #ddd; padding: 6px 8px; text-align: left; }
+  th { background: #f0f2f5; }
+  .autocomplete-list { border: 1px solid #ccc; max-height: 180px; overflow-y: auto; position: relative; background: #fff; border-radius: 0 0 6px 6px; }
+  .autocomplete-item { padding: 10px; cursor: pointer; border-bottom: 1px solid #eee; font-size: 13px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; color: #fff; }
+  .b-new { background: #888; } .b-assigned { background: #d98c00; } .b-completed { background: #2a9d3f; }
+  .b-rejected { background: #c0392b; } .b-closed { background: #555; }
+  .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters input, .filters select { width: auto; flex: 1; min-width: 130px; margin-top: 0; }
+  .msg { padding: 10px; border-radius: 6px; margin-top: 10px; font-size: 13px; }
+  .msg.ok { background: #e3f7e9; color: #226b34; } .msg.err { background: #fde3e3; color: #9c1c1c; }
+  .login-wrap { display: flex; align-items: center; justify-content: center; height: 100vh; padding: 20px; }
+  .login-box { background: #fff; padding: 30px; border-radius: 12px; width: 100%; max-width: 340px; box-shadow: 0 2px 10px rgba(0,0,0,.1); }
+  .login-box h2 { margin-top: 0; color: #1a3c6e; }
+  .spinner { font-size: 13px; color: #888; }
+  #installBtn { display:none; }
+</style>
+</head>
+<body>
+
+<!-- ============ LOGIN SCREEN ============ -->
+<div id="loginScreen" class="login-wrap">
+  <div class="login-box">
+    <h2>CRM Login</h2>
+    <label>Registered Email</label>
+    <input id="loginEmail" placeholder="you@company.com" type="email">
+    <button class="primary" onclick="doLogin()" style="width:100%">Login</button>
+    <div id="loginMsg"></div>
+  </div>
+</div>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" style="display:none;">
+  <header>
+    <div><strong>CRM</strong></div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="who" id="whoLabel"></span>
+      <button class="logout" onclick="logout()">Logout</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab-btn active" data-tab="newcall">New Call</button>
+    <button class="tab-btn" data-tab="pending">Pending</button>
+    <button class="tab-btn" data-tab="search">Search/Edit</button>
+    <button class="tab-btn" data-tab="reports">Reports</button>
+    <button class="tab-btn" data-tab="admin" id="adminTabBtn" style="display:none;">Admin</button>
+  </nav>
+
+  <!-- NEW CALL -->
+  <div id="newcall" class="tab active">
+    <div class="card">
+      <h3>New Call Entry</h3>
+      <label>Search existing customer</label>
+      <input id="custSearch" placeholder="Type 3+ letters of name / phone / email">
+      <div id="custResults" class="autocomplete-list" style="display:none;"></div>
+      <input type="hidden" id="customerId">
+      <label>Customer Name *</label>
+      <input id="customerName">
+      <label>Phone *</label>
+      <input id="phone">
+      <label>Alternative Phone</label>
+      <input id="altPhone">
+      <label>Email</label>
+      <input id="email">
+      <label>Address</label>
+      <input id="address">
+      <label>Product / Model</label>
+      <input id="product">
+      <label>Requirement *</label>
+      <textarea id="requirement" rows="3"></textarea>
+      <label>Assign To</label>
+      <select id="assignedTo"><option value="">-- Unassigned --</option></select>
+      <label>Status</label>
+      <select id="status"></select>
+      <button class="primary" onclick="submitCall()">Save Call</button>
+      <div id="newCallMsg"></div>
+    </div>
+    <div class="card" id="historyCard" style="display:none;">
+      <h4>Previous Calls for this Customer</h4>
+      <table><thead><tr><th>Call ID</th><th>Date</th><th>Status</th><th>Requirement</th><th>Assigned</th></tr></thead>
+        <tbody id="historyBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- PENDING -->
+  <div id="pending" class="tab">
+    <div class="card">
+      <h3>Pending Calls</h3>
+      <button class="secondary" onclick="loadPending()">Refresh</button>
+      <table><thead><tr><th>Call ID</th><th>Customer</th><th>Phone</th><th>Product</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody id="pendingBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- SEARCH -->
+  <div id="search" class="tab">
+    <div class="card">
+      <h3>Search Calls</h3>
+      <div class="filters">
+        <input id="filterText" placeholder="Name / Phone / Email / Call ID">
+        <select id="filterStatus"><option value="">All Status</option></select>
+        <button class="secondary" onclick="runSearch()">Search</button>
+      </div>
+      <table><thead><tr><th>Call ID</th><th>Customer</th><th>Phone</th><th>Status</th><th>Edit</th></tr></thead>
+        <tbody id="searchBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- REPORTS -->
+  <div id="reports" class="tab">
+    <div class="card">
+      <h3>Month / Year Performance</h3>
+      <button class="secondary" onclick="loadStats()">Load Stats</button>
+      <table><thead><tr><th>Month</th><th>Total</th><th>Pending</th><th>Closed</th><th>Rejected</th></tr></thead>
+        <tbody id="statsBody"></tbody></table>
+    </div>
+  </div>
+
+  <!-- ADMIN -->
+  <div id="admin" class="tab">
+    <div class="card">
+      <h3>Admin Tools</h3>
+      <button class="primary" onclick="runDedupe()">Remove Duplicate Entries</button>
+      <div id="adminMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>
